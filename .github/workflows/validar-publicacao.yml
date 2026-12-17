@@ -1,0 +1,34 @@
+name: Validar downloads publicados
+on:
+  push:
+    branches: [release/v1.0.2]
+    paths: ['.github/workflows/validar-publicacao.yml']
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar instaladores públicos e validar hashes
+        run: |
+          set -eu
+          curl -fsSL --retry 3 'https://github.com/enfnewtonmiyoshi-stack/NM-Hub-Intelligence-1.0.0/releases/download/v1.0.2/NM-Hub-Intelligence-Setup-1.0.2.exe' -o gp.exe
+          curl -fsSL --retry 3 'https://github.com/enfnewtonmiyoshi-stack/saude-primaria-releases/releases/download/v10.2.4/NM-Hub-Gestao-DCNTs-Setup-10.2.4.exe' -o dcnt.exe
+          echo '924af3902f8d45942e18fdeff988ab9fad20ad9142406b9a065194bae13bc8f3  gp.exe' | sha256sum -c -
+          echo 'f588e9303d26f4dcc6be31c40fc1661076bfcf682c7542b22f4fc25d35824058  dcnt.exe' | sha256sum -c -
+          curl -fsSL --retry 3 'https://github.com/enfnewtonmiyoshi-stack/saude-primaria-releases/releases/download/v10.2.4/latest.yml' -o latest.yml
+          grep -F 'version: 10.2.4' latest.yml
+          grep -F "sha512: $(openssl dgst -sha512 -binary dcnt.exe | openssl base64 -A)" latest.yml
+      - name: Conferir as duas páginas e as configurações de produção
+        run: |
+          set -eu
+          for path in addon-gestao.html addon-saude-primaria.html; do
+            curl -fsSL --retry 3 "https://www.nmhealth.com.br/$path" -o page
+            grep -F 'shared/config.js?v=gp102-dcnt1024' page
+          done
+          for path in 'shared/config.js?v=gp102-dcnt1024' 'shared/config.js' 'medico/js/config.js' 'enfermeiro/js/config.js'; do
+            echo "$path"
+            curl -fsSL --retry 3 "https://www.nmhealth.com.br/$path" -o config
+            grep -F 'https://github.com/enfnewtonmiyoshi-stack/NM-Hub-Intelligence-1.0.0/releases/download/v1.0.2/NM-Hub-Intelligence-Setup-1.0.2.exe' config
+            grep -F 'https://github.com/enfnewtonmiyoshi-stack/saude-primaria-releases/releases/download/v10.2.4/NM-Hub-Gestao-DCNTs-Setup-10.2.4.exe' config
+          done
