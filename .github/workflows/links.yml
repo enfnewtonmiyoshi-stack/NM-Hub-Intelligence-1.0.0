@@ -1,0 +1,18 @@
+name: Conferir endereços de distribuição
+on:
+  push:
+    branches: [release/v1.0.2]
+    paths: ['.github/workflows/links.yml']
+permissions:
+  contents: read
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verificar links públicos dos instaladores no NMHealth
+        run: |
+          for path in shared/config.js enfermeiro/js/config.js medico/js/config.js addon-gestao.html addon-saude-primaria.html; do
+            echo "$path"
+            curl -fsSL --max-time 20 "https://www.nmhealth.com.br/$path" -o page || continue
+            grep -Eo 'https://github.com/[A-Za-z0-9._/-]+/releases/[A-Za-z0-9._/-]+.exe|[a-zA-Z./_-]+config.js|<title>[^<]{1,90}' page | head -12
+          done
