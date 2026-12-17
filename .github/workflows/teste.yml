@@ -1,0 +1,32 @@
+name: Gerar e testar instalador
+on:
+  push:
+    branches: ['release/v1.0.2']
+    paths: ['.github/workflows/teste.yml']
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Conferir instalador anterior e estrutura do Electron
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://github.com/enfnewtonmiyoshi-stack/NM-Hub-Intelligence-1.0.0/releases/download/v1.0.0/NM-Hub-Intelligence-Setup-1.0.1.exe' -OutFile base.exe
+          if ((Get-FileHash base.exe).Hash -ne '3dbeb9b7f855a6141a97670c3ba3a3ec00f4e7fc1a783a23277fbc4e0da8bed9') { throw 'SHA256 incorreto' }
+          7z x base.exe '-oextracted' 'app-*.7z' -r -y
+          $ar = Get-ChildItem extracted -Recurse -Filter 'app-*.7z' | Select-Object -First 1
+          if (!$ar) { throw 'Pacote ausente' }
+          7z x $ar.FullName '-oapp' -y
+          python rebuild.py app/resources/app.asar 1.0.2
+          if ((Get-FileHash app/resources/app.asar).Hash -ne 'b84bf29123f0751f3bff8792fcbd1e415c66e31fefd8b7050900267eb0659f74') {throw 'Base diferente'}
+          Get-ChildItem app -Filter *.exe | ForEach-Object { Write-Host $_.Name }
+          $p=Start-Process .\base.exe -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode) { throw 'Instalação anterior' }
+          Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -Match 'NM Hub|Saúde Primária' | Format-List PSChildName,DisplayName,DisplayVersion,UninstallString,InstallLocation
+          Get-ChildItem "$env:LOCALAPPDATA/Programs" -Directory | Select-Object Name
+          if (Test-Path 'C:/Program Files (x86)/NSIS/makensis.exe') { Write-Host 'Tem NSIS' }
